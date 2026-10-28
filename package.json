@@ -15,7 +15,8 @@
     "llama": "llama-server --jinja -m ./models/qwen2.5-coder-32b-instruct-q4_k_m.gguf -c 16384 -ngl 99 -t 4 -tb 4 -fa on --port 8080",
     "qdrant": "docker run --rm -p 6333:6333 -p 6334:6334 qdrant/qdrant",
     "stack": "concurrently --kill-others -n llm,qdrant -c blue,green \"npm run llama\" \"npm run qdrant\"",
-    "experiment": "npm run experiment --workspace=@repo/ltm"
+    "experiment": "npm run experiment --workspace=@repo/ltm",
+    "codex-hook": "npm run hook --workspace=@repo/codex-ltm"
   },
   "repository": {
     "type": "git",
@@ -40,6 +41,7 @@
     "@repo/ltm": "*",
     "@repo/shared": "*",
     "better-sqlite3": "^13.0.2",
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.12.23",
     "openai": "^6.43.0",
     "react": "^19.2.5",
@@ -54,6 +56,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
     "concurrently": "^9.2.1",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10.2.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",

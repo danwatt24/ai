@@ -1,0 +1,61 @@
+import {
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  unique,
+} from "drizzle-orm/sqlite-core";
+
+const interactions = sqliteTable(
+  "interactions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    source: text("source", { enum: ["codex"] }).notNull(),
+    ordinal: integer("ordinal").notNull(),
+    sessionId: text("session_id").notNull(),
+    turnId: text("turn_id").notNull(),
+    model: text("model").notNull(),
+    role: text("role", { enum: ["user", "agent", "unknown"] }).notNull(),
+    content: text("content").notNull(),
+    contentType: text("content_type", {
+      enum: ["user", "commentary", "final_answer"],
+    }).notNull(),
+    recallable: integer("recallable", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    unique("unique_interactions__source__session__ordinal").on(
+      table.source,
+      table.sessionId,
+      table.ordinal,
+    ),
+  ],
+);
+
+export type NewInteraction = typeof interactions.$inferInsert;
+export type Interaction = typeof interactions.$inferSelect;
+
+const cursors = sqliteTable(
+  "cursors",
+  {
+    source: text("source", { enum: ["codex"] }).notNull(),
+    sessionId: text("session_id").notNull(),
+    transcriptPath: text("transcript_path").notNull(),
+    byteOffset: integer("byte_offset").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.source, table.sessionId] }),
+    unique("unique__cursors__source__transcript_path").on(
+      table.source,
+      table.transcriptPath,
+    ),
+  ],
+);
+
+export type NewCursor = typeof cursors.$inferInsert;
+export type Cursor = typeof cursors.$inferSelect;
+
+export const schema = { interactions, cursors };

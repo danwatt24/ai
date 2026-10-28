@@ -23,6 +23,9 @@ not release notes or a rigid roadmap.
 - Codex supplies the agent loop, UI, tools, approvals, and conversation
   lifecycle. This package should integrate with those facilities rather than
   recreate them.
+- `codex-ltm` is the first agent adapter and incubation point, not the intended
+  owner of the user's long-term memory. Codex, Cursor, Copilot, and other agents
+  should eventually translate their native events into the same memory system.
 - User-level configuration under `~/.codex` should invoke versioned code from
   this package so memory can operate across repositories.
 - Existing Codex JSONL sessions provide both historical interaction data and
@@ -34,6 +37,29 @@ not release notes or a rigid roadmap.
 - The same memory archive should remain available when the underlying model is
   changed. Differences in how models reconstruct the same history are part of
   the experiment rather than data loss.
+
+## Verified Current State
+
+- A user-level Codex hook invokes the package through the repository's root npm
+  script, so the integration works when a session is running in another
+  repository.
+- The `Stop` hook incrementally reads the canonical Codex transcript JSONL from
+  its last persisted byte offset and inserts newly appended source records into
+  SQLite.
+- Cursor state is persisted per source session. The cursor advances only after
+  the newly read records have been parsed and stored successfully, making a
+  later hook invocation a retry boundary rather than silently skipping data.
+- Interaction insertion is idempotent on source, session ID, and ordinal. A
+  repeated `Stop` event can safely traverse already observed input.
+- Persistent ingestion has been exercised across multiple turns. New user
+  messages, agent commentary, and final answers were appended without rebuilding
+  the database or rereading the complete transcript.
+- The database currently lives inside `packages/codex-ltm` while the schema is
+  disposable and changing quickly. Moving it to user-owned storage remains a
+  later boundary change, not a prerequisite for validating ingestion.
+- Recall has not yet been wired into this adapter. The current milestone is a
+  durable, ordered, agent-specific transcript projection that recall can build
+  upon.
 
 ## Recall Model
 
@@ -85,6 +111,30 @@ not release notes or a rigid roadmap.
   during extraction. Prematurely duplicating useful code solely for hypothetical
   independence is not a goal.
 
+## Agent-Agnostic Memory
+
+- Persistent memory should belong to the user rather than to an individual
+  agent, model, repository, or conversation provider.
+- Agent integrations act as translation boundaries. Each adapter converts its
+  native hooks and session records into a shared interaction model, then
+  translates recalled context into whatever injection mechanism that agent
+  supports.
+- A future user-scoped location such as `~/.memory/interactions.db` is a better
+  ownership boundary than storage inside this checkout. The package-local debug
+  log and any early package-local database remain acceptable while the data
+  model is still being explored.
+- Normalized records should retain namespaced provenance including the source
+  agent, source session or thread ID, source event or turn ID, workspace, and
+  model identity. Internal IDs must not assume that identifiers from different
+  agents are globally unique.
+- Shared storage allows one agent or model to recall interactions originally
+  created through another. Switching agents should not reset the user's
+  experiential history.
+- SQLite with WAL mode should be sufficient for early concurrent access. If
+  multiple integrations eventually require stronger write coordination, a
+  small local memory service can become the single writer without changing the
+  conceptual ownership model.
+
 ## Hook Placement
 
 - Active hooks are expected to be user-level because the memory system should
@@ -96,11 +146,40 @@ not release notes or a rigid roadmap.
 - Hook processes run with the active session's working directory, so this
   package must resolve its own code and assets without assuming the session is
   running from this repository.
+- `Stop` is currently the synchronization trigger, not the authoritative event
+  payload. It points the adapter at the transcript, and the transcript remains
+  the source from which ordered records are ingested.
+- Delayed ingestion is intentional. Interactions still present in the owning
+  session's context do not need to become immediately recallable by that same
+  session.
+- `UserPromptSubmit` remains a possible future injection point for implicit
+  recall, but it is not required for canonical ingestion.
+
+## Storage Implementation
+
+- SQLite is the current canonical store for normalized chronology. The adapter
+  uses `better-sqlite3` for the driver and Drizzle for schema definitions,
+  inferred insert/select types, and typed query construction.
+- Drizzle replaces repeated SQL column lists and handwritten row assertions; it
+  does not change SQLite's role or make the ORM the domain boundary.
+- Drizzle Kit's `push` workflow is sufficient while the database is disposable.
+  Migration history is intentionally deferred until preserving a particular
+  database becomes more valuable than deleting it and replaying transcripts.
+- The `interactions` table preserves source identity, ordinal, session and turn
+  IDs, model, role, content type, content, timestamp, and recall eligibility.
+- The `cursors` table records source, session, transcript path, byte offset, and
+  update time. Source/session is the logical cursor identity; transcript path is
+  additionally unique within a source.
+- Commentary is preserved as source data even though normal retrieval may later
+  exclude it, rank it below user/final messages, or pass a complete response
+  span through a smaller model before injection.
 
 ## Data Considerations
 
 - Preserve raw source interactions even if normalized records and derived
   indexes are also created.
+- Preserve messages and lifecycle events in source order rather than forcing
+  each user message into a one-to-one prompt/response pair during ingestion.
 - Treat Codex JSONL as an external ingestion format rather than a stable internal
   domain model. Parsing and backfill logic should tolerate format evolution.
 - Stable source identifiers should make backfills idempotent and prevent live
@@ -112,13 +191,59 @@ not release notes or a rigid roadmap.
   measure the actual cost and latency effects of context growth, recall,
   compaction, model switches, and topic boundaries.
 
+## Recall Eligibility
+
+- `recallable` is session-relative policy, not a claim that a record is globally
+  invisible. A row may be available to other sessions or agents while remaining
+  unavailable to the Codex session that still has it in active context.
+- The owning source session should filter its own history with `recallable = 1`.
+  Records from another source or session are independently eligible for recall.
+- New interactions default to not recallable by their owning session. This
+  prevents implicit recall from duplicating information that should still be in
+  the live context window.
+- Codex transcript `compacted` records provide the natural signal for promoting
+  older rows to recallable. The `Stop` synchronizer already observes these
+  records, so a separate compaction hook may not be necessary.
+- The exact promotion boundary remains unresolved because compaction can retain
+  selected context. The first implementation can mark the clearly displaced
+  prefix, then refine the policy using `retained_context` if the transcript
+  supplies enough stable provenance.
+
+## Response Spans
+
+- A completed answer may respond to more than one user message. An interrupted
+  turn can be followed by another prompt before Codex produces a final answer,
+  and Codex may retain both prompts plus an abort marker in its active context.
+- Treat the ordered message and event stream as canonical. A response span is a
+  derived conversational unit, not a relationship that must be permanently
+  assigned while backfilling or handling a hook.
+- A response span begins immediately after one `final_answer` and ends with the
+  next `final_answer`, inclusive. It may contain multiple user prompts, abort
+  markers, commentary, tool calls, and tool results.
+- When recall matches any row within a span, reconstruction can expand backward
+  to the preceding `final_answer` boundary and forward through the following
+  `final_answer`. This recovers the context surrounding the match without
+  attaching the same answer independently to multiple prompts.
+- If no earlier final answer exists, reconstruction begins at the start of the
+  session. If no later final answer exists, the span is incomplete and should be
+  marked as such or excluded from normal recall.
+- Preserve abort markers and partial work as provenance. They do not need to be
+  indexed or injected with the same priority as user prompts and final answers,
+  but they remain available when faithful reconstruction requires them.
+- Source turn IDs remain useful provenance and correlation keys, but they are
+  not sufficient conversational boundaries because one response span can cross
+  multiple source turns.
+
 ## Near-Term Questions
 
-- Which Codex events are the minimum needed to capture complete prompt/response
-  turns without duplicates?
-- How should existing JSONL sessions be discovered, versioned, and backfilled?
-- What schema preserves raw events while exposing normalized threads, turns,
-  messages, model identity, and usage records?
+- How should `compacted` transcript records map to the exact interaction range
+  that becomes recallable by the owning session?
+- Which content types should be indexed for initial retrieval: user prompts and
+  final answers only, or commentary as a lower-priority evidence lane?
+- How should existing JSONL sessions be discovered and backfilled while reusing
+  the same parser, idempotent inserts, and cursor semantics as live ingestion?
+- What is the smallest useful retrieval path that proves stored interactions can
+  be selected, reconstructed as response spans, and injected through a hook?
 - Where should canonical memory data live so it is user-scoped but independent
   of this checkout?
 - How should implicit recall be injected through `UserPromptSubmit` without
