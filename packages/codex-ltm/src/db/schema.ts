@@ -1,4 +1,5 @@
 import {
+  index,
   integer,
   primaryKey,
   sqliteTable,
@@ -20,6 +21,7 @@ const interactions = sqliteTable(
     contentType: text("content_type", {
       enum: ["user", "commentary", "final_answer"],
     }).notNull(),
+    contentHash: text("content_hash").notNull(),
     recallable: integer("recallable", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -29,6 +31,13 @@ const interactions = sqliteTable(
     unique("unique_interactions__source__session__ordinal").on(
       table.source,
       table.sessionId,
+      table.ordinal,
+    ),
+    index("index_interactions__lookup").on(
+      table.source,
+      table.sessionId,
+      table.role,
+      table.contentHash,
       table.ordinal,
     ),
   ],

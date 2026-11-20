@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { RelationalDb, type Interaction } from "./db";
+import { RelationalDb } from "./db";
+import { processor } from "./processors";
 import type { Backfill, Hook } from "./types";
 import { logger, readJsonlFromOffset } from "./utils";
 
@@ -33,33 +34,14 @@ if (event.hook_event_name === "Stop") {
       cursor.transcriptPath,
       cursor.byteOffset,
       (parsed: Backfill.Line) => {
-        if (parsed.type !== "event_msg" || !parsed.payload.item) return;
-        const item = parsed.payload.item;
-        let contentType: Interaction["contentType"] = "user";
-        let role: Interaction["role"] = "unknown";
-        switch (item.type) {
-          case "AgentMessage":
-            contentType = item.phase;
-            role = "agent";
+        switch (parsed.type) {
+          case "event_msg":
+            processor.message(parsed, event, interactions);
             break;
-          case "UserMessage":
-            role = "user";
+          case "compacted":
+            processor.compacted(parsed, event, interactions);
             break;
-          default:
-            return;
         }
-
-        interactions.insert({
-          ordinal: parsed.ordinal,
-          sessionId: event.session_id,
-          turnId: parsed.payload.turn_id,
-          model: event.model,
-          role,
-          content: parsed.payload.item.content[0].text,
-          contentType,
-          createdAt: parsed.timestamp,
-          source: "codex",
-        });
       },
     );
     cursor.byteOffset = endOffset;
