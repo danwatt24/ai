@@ -7,7 +7,7 @@ import {
   unique,
 } from "drizzle-orm/sqlite-core";
 
-const interactions = sqliteTable(
+export const interactions = sqliteTable(
   "interactions",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
@@ -46,7 +46,7 @@ const interactions = sqliteTable(
 export type NewInteraction = typeof interactions.$inferInsert;
 export type Interaction = typeof interactions.$inferSelect;
 
-const cursors = sqliteTable(
+export const cursors = sqliteTable(
   "cursors",
   {
     source: text("source", { enum: ["codex"] }).notNull(),
