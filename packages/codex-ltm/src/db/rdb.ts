@@ -1,5 +1,7 @@
 import Database from "better-sqlite3";
-import { and, desc, eq, lt } from "drizzle-orm";
+import {
+  and, asc, desc, eq, getTableColumns, gt, gte, lt, lte, ne, or, sql,
+} from "drizzle-orm";
 import {
   drizzle,
   type BetterSQLite3Database,
@@ -20,6 +22,50 @@ export class RelationalDb {
   constructor(dbPath: string) {
     const sqlite = new Database(dbPath);
     this._db = drizzle(sqlite, { schema });
+
+    const searchIndex = sqlite
+      .prepare("select name from sqlite_master where name = 'interactions_fts'")
+      .get();
+    if (!searchIndex) {
+      sqlite.exec(`
+        create virtual table interactions_fts using fts5(content);
+
+        insert into interactions_fts (rowid, content)
+        select id, content from interactions
+        where content_type in ('user', 'final_answer');
+
+        create trigger interactions_fts_insert after insert on interactions
+        when new.content_type in ('user', 'final_answer')
+        begin
+          insert into interactions_fts (rowid, content)
+          values (new.id, new.content);
+        end;
+      `);
+    }
+  }
+
+  search(query: string, sessionId?: string, limit = 5) {
+    return this._db
+      .select(getTableColumns(interactions))
+      .from(interactions)
+      .innerJoin(
+        sql`interactions_fts`,
+        eq(interactions.id, sql`interactions_fts.rowid`),
+      )
+      .where(
+        and(
+          sql`interactions_fts match ${query}`,
+          sessionId === undefined
+            ? undefined
+            : or(
+                ne(interactions.sessionId, sessionId),
+                eq(interactions.recallable, true),
+              ),
+        ),
+      )
+      .orderBy(sql`interactions_fts.rank`)
+      .limit(limit)
+      .all();
   }
 
   getCursor(source: Cursor["source"], sessionId: Cursor["sessionId"]) {
@@ -28,6 +74,58 @@ export class RelationalDb {
       .from(cursors)
       .where(and(eq(cursors.source, source), eq(cursors.sessionId, sessionId)))
       .get();
+  }
+
+  getResponseSpan(match: Interaction) {
+    const session = and(
+      eq(interactions.source, match.source),
+      eq(interactions.sessionId, match.sessionId),
+    );
+    const previous = this._db
+      .select({ ordinal: interactions.ordinal })
+      .from(interactions)
+      .where(
+        and(
+          session,
+          eq(interactions.contentType, "final_answer"),
+          lt(interactions.ordinal, match.ordinal),
+        ),
+      )
+      .orderBy(desc(interactions.ordinal))
+      .get();
+    const next = this._db
+      .select({ id: interactions.id, ordinal: interactions.ordinal })
+      .from(interactions)
+      .where(
+        and(
+          session,
+          eq(interactions.contentType, "final_answer"),
+          gte(interactions.ordinal, match.ordinal),
+        ),
+      )
+      .orderBy(asc(interactions.ordinal))
+      .get();
+
+    const messages = this._db
+      .select()
+      .from(interactions)
+      .where(
+        and(
+          session,
+          gt(interactions.ordinal, previous?.ordinal ?? -1),
+          next ? lte(interactions.ordinal, next.ordinal) : undefined,
+        ),
+      )
+      .orderBy(asc(interactions.ordinal))
+      .all();
+
+    return {
+      id: messages[messages.length - 1].id,
+      source: match.source,
+      sessionId: match.sessionId,
+      complete: next !== undefined,
+      messages,
+    };
   }
 
   upsertCursor(cursor: NewCursor) {

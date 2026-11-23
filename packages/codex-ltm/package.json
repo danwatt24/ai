@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "backfill": "tsx src/backfill.ts",
     "hook": "tsx src/index.ts",
+    "recall": "tsx src/recall.ts",
     "db:push": "drizzle-kit push"
   }
 }
