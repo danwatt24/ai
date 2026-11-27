@@ -18,7 +18,12 @@ all terms to match a message; use `OR` for alternatives. Refine the query when
 results miss the intended topic.
 
 The command prints JSON containing `query` and `memories`. Each memory includes
-`spanId`, `startDate`, `endDate`, `complete`, and ordered role/content messages.
+`spanId`, `startDate`, `endDate`, `complete`, `commentaryOmitted`, and ordered
+role/content messages. By default, messages include only user prompts and final
+answers. Add `--raw` to include commentary when intermediate work would help;
+`commentaryOmitted: true` means intermediate assistant messages were left out.
+These may contain progress updates and intermediate findings. Use `--raw` when
+those details would help; raw output always reports `commentaryOmitted: false`.
 `complete: false` means no closing final answer was found, not that the content
 is unusable. Date ranges are UTC timestamps.
 

@@ -3,14 +3,17 @@ import { parseArgs } from "node:util";
 import { RelationalDb } from "./db";
 import { logger } from "./utils";
 
-const { positionals, values } = parseArgs({
+const { positionals, values: args } = parseArgs({
   allowPositionals: true,
-  options: { session: { type: "string" } },
+  options: {
+    session: { type: "string" },
+    raw: { type: "boolean", default: false },
+  },
 });
 const query = positionals.join(" ");
 const dbPath = fileURLToPath(new URL("../interactions.db", import.meta.url));
 const interactions = new RelationalDb(dbPath);
-const matches = interactions.search(query, values.session);
+const matches = interactions.search(query, args.session);
 const memories = new Map<
   number,
   {
@@ -39,15 +42,22 @@ await logger({
   })),
 });
 
-const recalled = [...memories.values()].map(({ span }) => ({
-  spanId: span.id,
-  startDate: span.messages[0].createdAt,
-  endDate: span.messages[span.messages.length - 1].createdAt,
-  complete: span.complete,
-  messages: span.messages.map((message) => ({
-    role: message.role === "agent" ? "assistant" : message.role,
-    content: message.content,
-  })),
-}));
+const recalled = [...memories.values()].map(({ span }) => {
+  const messages = span.messages.filter(
+    (message) => args.raw || message.contentType !== "commentary",
+  );
+
+  return {
+    spanId: span.id,
+    startDate: span.messages[0].createdAt,
+    endDate: span.messages[span.messages.length - 1].createdAt,
+    complete: span.complete,
+    commentaryOmitted: messages.length < span.messages.length,
+    messages: messages.map((message) => ({
+      role: message.role === "agent" ? "assistant" : message.role,
+      content: message.content,
+    })),
+  };
+});
 
 console.log(JSON.stringify({ query, memories: recalled }, null, 2));
