@@ -46,7 +46,10 @@ export class RelationalDb {
 
   search(query: string, sessionId?: string, limit = 5) {
     return this._db
-      .select(getTableColumns(interactions))
+      .select({
+        ...getTableColumns(interactions),
+        excerpt: sql<string>`snippet(interactions_fts, 0, '[', ']', ' ... ', 32)`,
+      })
       .from(interactions)
       .innerJoin(
         sql`interactions_fts`,
@@ -126,6 +129,16 @@ export class RelationalDb {
       complete: next !== undefined,
       messages,
     };
+  }
+
+  getResponseSpanById(id: number) {
+    const match = this._db
+      .select()
+      .from(interactions)
+      .where(eq(interactions.id, id))
+      .get();
+    if (!match) throw new Error(`Unknown span ID: ${id}`);
+    return this.getResponseSpan(match);
   }
 
   upsertCursor(cursor: NewCursor) {

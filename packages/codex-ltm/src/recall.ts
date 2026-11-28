@@ -7,51 +7,75 @@ const { positionals, values: args } = parseArgs({
   allowPositionals: true,
   options: {
     session: { type: "string" },
-    raw: { type: "boolean", default: false },
+    detail: { type: "string" },
+    span: { type: "string" },
   },
 });
 const query = positionals.join(" ");
+const detail = args.detail ?? (args.span ? "conversation" : "preview");
+if (!["preview", "conversation", "raw"].includes(detail)) {
+  throw new Error("Detail must be preview, conversation, or raw");
+}
+if (args.span && detail === "preview") {
+  throw new Error("Use conversation or raw detail when reading a span");
+}
 const dbPath = fileURLToPath(new URL("../interactions.db", import.meta.url));
 const interactions = new RelationalDb(dbPath);
-const matches = interactions.search(query, args.session);
 const memories = new Map<
   number,
   {
     span: ReturnType<RelationalDb["getResponseSpan"]>;
     matchedIds: number[];
+    excerpts: { role: string; content: string }[];
   }
 >();
 
-for (const match of matches) {
-  const span = interactions.getResponseSpan(match);
+if (args.span) {
+  const span = interactions.getResponseSpanById(Number(args.span));
+  memories.set(span.id, { span, matchedIds: [], excerpts: [] });
+} else {
+  const matches = interactions.search(query, args.session);
+  for (const match of matches) {
+    const span = interactions.getResponseSpan(match);
 
-  let memory = memories.get(span.id);
-  if (!memory) {
-    memory = { span, matchedIds: [] };
-    memories.set(span.id, memory);
+    let memory = memories.get(span.id);
+    if (!memory) {
+      memory = { span, matchedIds: [], excerpts: [] };
+      memories.set(span.id, memory);
+    }
+    memory.matchedIds.push(match.id);
+    memory.excerpts.push({
+      role: match.role === "agent" ? "assistant" : match.role,
+      content: match.excerpt,
+    });
   }
-  memory.matchedIds.push(match.id);
 }
 
+const results = [...memories.values()];
 await logger({
   type: "memory.recalled",
   query,
-  memories: [...memories.values()].map(({ span, matchedIds }) => ({
+  detail,
+  memories: results.map(({ span, matchedIds }) => ({
     spanId: span.id,
     matchedIds,
   })),
 });
 
-const recalled = [...memories.values()].map(({ span }) => {
-  const messages = span.messages.filter(
-    (message) => args.raw || message.contentType !== "commentary",
-  );
-
-  return {
+const recalled = results.map(({ span, excerpts }) => {
+  const metadata = {
     spanId: span.id,
     startDate: span.messages[0].createdAt,
     endDate: span.messages[span.messages.length - 1].createdAt,
     complete: span.complete,
+  };
+  if (detail === "preview") return { ...metadata, excerpts };
+
+  const messages = span.messages.filter(
+    (message) => detail === "raw" || message.contentType !== "commentary",
+  );
+  return {
+    ...metadata,
     commentaryOmitted: messages.length < span.messages.length,
     messages: messages.map((message) => ({
       role: message.role === "agent" ? "assistant" : message.role,
@@ -60,4 +84,4 @@ const recalled = [...memories.values()].map(({ span }) => {
   };
 });
 
-console.log(JSON.stringify({ query, memories: recalled }, null, 2));
+console.log(JSON.stringify({ query, detail, memories: recalled }, null, 2));
