@@ -52,16 +52,6 @@ if (args.span) {
 }
 
 const results = [...memories.values()];
-await logger({
-  type: "memory.recalled",
-  query,
-  detail,
-  memories: results.map(({ span, matchedIds }) => ({
-    spanId: span.id,
-    matchedIds,
-  })),
-});
-
 const recalled = results.map(({ span, excerpts }) => {
   const metadata = {
     spanId: span.id,
@@ -84,4 +74,22 @@ const recalled = results.map(({ span, excerpts }) => {
   };
 });
 
-console.log(JSON.stringify({ query, detail, memories: recalled }, null, 2));
+const output = JSON.stringify({ query, detail, memories: recalled }, null, 2);
+const outputCharacters = output.length + 1;
+
+await logger({
+  type: "memory.recalled",
+  operation: args.span ? "expand" : "search",
+  query,
+  detail,
+  sessionId: args.session,
+  memories: results.map(({ span, matchedIds }) => ({
+    spanId: span.id,
+    matchedIds,
+  })),
+  outputCharacters,
+  outputBytes: Buffer.byteLength(`${output}\n`),
+  estimatedOutputTokens: Math.ceil(outputCharacters / 4),
+});
+
+console.log(output);
