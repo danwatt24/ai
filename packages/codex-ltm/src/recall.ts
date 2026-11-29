@@ -1,17 +1,29 @@
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { RelationalDb } from "./db";
+import { previewMemory, searchMemories } from "./memories";
 import { logger } from "./utils";
 
 const { positionals, values: args } = parseArgs({
   allowPositionals: true,
   options: {
-    session: { type: "string" },
     detail: { type: "string" },
     span: { type: "string" },
+    sort: { type: "string" },
+    "include-active": { type: "boolean", default: false },
   },
 });
 const query = positionals.join(" ");
+const sessionId = args["include-active"]
+  ? undefined
+  : process.env.CODEX_THREAD_ID;
+if (!args.span && !args["include-active"] && !sessionId) {
+  throw new Error("Search requires CODEX_THREAD_ID; use --include-active outside Codex");
+}
+const sort = args.sort ?? "relevance";
+if (sort !== "relevance" && sort !== "recent") {
+  throw new Error("Sort must be relevance or recent");
+}
 const detail = args.detail ?? (args.span ? "conversation" : "preview");
 if (!["preview", "conversation", "raw"].includes(detail)) {
   throw new Error("Detail must be preview, conversation, or raw");
@@ -21,37 +33,9 @@ if (args.span && detail === "preview") {
 }
 const dbPath = fileURLToPath(new URL("../interactions.db", import.meta.url));
 const interactions = new RelationalDb(dbPath);
-const memories = new Map<
-  number,
-  {
-    span: ReturnType<RelationalDb["getResponseSpan"]>;
-    matchedIds: number[];
-    excerpts: { role: string; content: string }[];
-  }
->();
-
-if (args.span) {
-  const span = interactions.getResponseSpanById(Number(args.span));
-  memories.set(span.id, { span, matchedIds: [], excerpts: [] });
-} else {
-  const matches = interactions.search(query, args.session);
-  for (const match of matches) {
-    const span = interactions.getResponseSpan(match);
-
-    let memory = memories.get(span.id);
-    if (!memory) {
-      memory = { span, matchedIds: [], excerpts: [] };
-      memories.set(span.id, memory);
-    }
-    memory.matchedIds.push(match.id);
-    memory.excerpts.push({
-      role: match.role === "agent" ? "assistant" : match.role,
-      content: match.excerpt,
-    });
-  }
-}
-
-const results = [...memories.values()];
+const results = args.span
+  ? [{ span: interactions.getResponseSpanById(Number(args.span)), matchedIds: [], excerpts: [] }]
+  : searchMemories(interactions, query, sessionId, 5, sort);
 const recalled = results.map(({ span, excerpts }) => {
   const metadata = {
     spanId: span.id,
@@ -59,7 +43,7 @@ const recalled = results.map(({ span, excerpts }) => {
     endDate: span.messages[span.messages.length - 1].createdAt,
     complete: span.complete,
   };
-  if (detail === "preview") return { ...metadata, excerpts };
+  if (detail === "preview") return previewMemory({ span, excerpts });
 
   const messages = span.messages.filter(
     (message) => detail === "raw" || message.contentType !== "commentary",
@@ -82,7 +66,9 @@ await logger({
   operation: args.span ? "expand" : "search",
   query,
   detail,
-  sessionId: args.session,
+  sort,
+  sessionId,
+  includeActive: args["include-active"],
   memories: results.map(({ span, matchedIds }) => ({
     spanId: span.id,
     matchedIds,

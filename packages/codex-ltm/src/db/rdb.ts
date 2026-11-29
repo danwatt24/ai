@@ -44,7 +44,12 @@ export class RelationalDb {
     }
   }
 
-  search(query: string, sessionId?: string, limit = 5) {
+  search(
+    query: string,
+    sessionId?: string,
+    limit = 5,
+    sort: "relevance" | "recent" = "relevance",
+  ) {
     return this._db
       .select({
         ...getTableColumns(interactions),
@@ -66,7 +71,9 @@ export class RelationalDb {
               ),
         ),
       )
-      .orderBy(sql`interactions_fts.rank`)
+      .orderBy(...(sort === "recent"
+        ? [desc(interactions.createdAt), desc(interactions.id)]
+        : [sql`interactions_fts.rank`]))
       .limit(limit)
       .all();
   }

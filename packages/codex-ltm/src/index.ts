@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { RelationalDb } from "./db";
+import { implicitRecall } from "./implicitRecall";
 import { processor } from "./processors";
 import type { Backfill, Hook } from "./types";
 import { logger, readJsonlFromOffset } from "./utils";
@@ -14,6 +15,9 @@ const dbPath = fileURLToPath(new URL("../interactions.db", import.meta.url));
 
 const input = Buffer.concat(chunks).toString("utf8");
 const event = JSON.parse(input) as Hook.Event;
+if (event.hook_event_name === "UserPromptSubmit") {
+  await implicitRecall(event, new RelationalDb(dbPath));
+}
 if (event.hook_event_name === "Stop") {
   await logger(event);
   const interactions = new RelationalDb(dbPath);
