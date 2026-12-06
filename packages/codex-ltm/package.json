@@ -12,6 +12,7 @@
     "backfill": "tsx src/backfill.ts",
     "hook": "tsx src/index.ts",
     "recall": "tsx src/recall.ts",
+    "knowledge": "tsx src/knowledge.ts",
     "db:push": "drizzle-kit push"
   }
 }

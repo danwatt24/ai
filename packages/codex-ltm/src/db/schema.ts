@@ -107,4 +107,19 @@ export const revisions = sqliteTable("revisions", {
 export type InsertRevision = typeof revisions.$inferInsert;
 export type Revision = typeof revisions.$inferSelect;
 
-export const schema = { interactions, cursors, entities, topics, revisions };
+export const revisionSources = sqliteTable(
+  "revision_sources",
+  {
+    revisionId: integer("revision_id")
+      .notNull()
+      .references(() => revisions.id),
+    spanId: integer("span_id")
+      .notNull()
+      .references(() => interactions.id),
+  },
+  (table) => [primaryKey({ columns: [table.revisionId, table.spanId] })],
+);
+
+export const schema = {
+  interactions, cursors, entities, topics, revisions, revisionSources,
+};
