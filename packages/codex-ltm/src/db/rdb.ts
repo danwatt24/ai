@@ -10,8 +10,8 @@ import {
   schema,
   type Cursor,
   type Interaction,
-  type NewCursor,
-  type NewInteraction,
+  type InsertCursor,
+  type InsertInteraction,
 } from "./schema";
 
 const { interactions, cursors } = schema;
@@ -148,8 +148,8 @@ export class RelationalDb {
     return this.getResponseSpan(match);
   }
 
-  upsertCursor(cursor: NewCursor) {
-    const values: NewCursor = {
+  upsertCursor(cursor: InsertCursor) {
+    const values: InsertCursor = {
       ...cursor,
       updatedAt: new Date().toISOString(),
     };
@@ -167,7 +167,7 @@ export class RelationalDb {
       .run();
   }
 
-  insert(event: NewInteraction) {
+  insert(event: InsertInteraction) {
     this._db
       .insert(interactions)
       .values(event)

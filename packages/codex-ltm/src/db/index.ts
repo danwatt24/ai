@@ -1,2 +1,12 @@
 export { RelationalDb } from "./rdb";
-export type { Cursor, Interaction, NewInteraction } from "./schema";
+export type {
+  Cursor,
+  Entity,
+  Interaction,
+  InsertEntity,
+  InsertInteraction,
+  InsertTopic,
+  InsertRevision,
+  Topic,
+  Revision,
+} from "./schema";

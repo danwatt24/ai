@@ -1,4 +1,5 @@
 import {
+  type AnySQLiteColumn,
   index,
   integer,
   primaryKey,
@@ -43,7 +44,7 @@ export const interactions = sqliteTable(
   ],
 );
 
-export type NewInteraction = typeof interactions.$inferInsert;
+export type InsertInteraction = typeof interactions.$inferInsert;
 export type Interaction = typeof interactions.$inferSelect;
 
 export const cursors = sqliteTable(
@@ -64,7 +65,46 @@ export const cursors = sqliteTable(
   ],
 );
 
-export type NewCursor = typeof cursors.$inferInsert;
+export type InsertCursor = typeof cursors.$inferInsert;
 export type Cursor = typeof cursors.$inferSelect;
 
-export const schema = { interactions, cursors };
+export const entities = sqliteTable("entities", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export type InsertEntity = typeof entities.$inferInsert;
+export type Entity = typeof entities.$inferSelect;
+
+export const topics = sqliteTable("topics", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  entityId: integer("entity_id")
+    .notNull()
+    .references(() => entities.id),
+  name: text("name").notNull(),
+  conclusion: text("conclusion"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export type InsertTopic = typeof topics.$inferInsert;
+export type Topic = typeof topics.$inferSelect;
+
+export const revisions = sqliteTable("revisions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  topicId: integer("topic_id")
+    .notNull()
+    .references(() => topics.id),
+  content: text("content").notNull(),
+  previousRevisionId: integer("previous_revision_id").references(
+    (): AnySQLiteColumn => revisions.id,
+  ),
+  createdAt: text("created_at").notNull(),
+});
+
+export type InsertRevision = typeof revisions.$inferInsert;
+export type Revision = typeof revisions.$inferSelect;
+
+export const schema = { interactions, cursors, entities, topics, revisions };
