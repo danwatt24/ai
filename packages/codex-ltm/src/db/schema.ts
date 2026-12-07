@@ -53,6 +53,7 @@ export const cursors = sqliteTable(
     source: text("source", { enum: ["codex"] }).notNull(),
     sessionId: text("session_id").notNull(),
     transcriptPath: text("transcript_path").notNull(),
+    cwd: text("cwd"),
     byteOffset: integer("byte_offset").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

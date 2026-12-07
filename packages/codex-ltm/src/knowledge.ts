@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { RelationalDb } from "./db";
 
@@ -20,8 +19,7 @@ function required(name: "entity" | "topic" | "name" | "content" | "conclusion") 
   return value;
 }
 
-const dbPath = fileURLToPath(new URL("../interactions.db", import.meta.url));
-const db = new RelationalDb(dbPath);
+const db = new RelationalDb();
 let result;
 
 switch (command) {

@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { RelationalDb } from "./db";
 import { implicitRecall } from "./implicitRecall";
 import { processor } from "./processors";
@@ -11,22 +10,21 @@ for await (const chunk of process.stdin) {
   chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
 }
 
-const dbPath = fileURLToPath(new URL("../interactions.db", import.meta.url));
-
 const input = Buffer.concat(chunks).toString("utf8");
 const event = JSON.parse(input) as Hook.Event;
 if (event.hook_event_name === "UserPromptSubmit") {
-  await implicitRecall(event, new RelationalDb(dbPath));
+  await implicitRecall(event, new RelationalDb());
 }
 if (event.hook_event_name === "Stop") {
   await logger(event);
-  const interactions = new RelationalDb(dbPath);
+  const interactions = new RelationalDb();
   let cursor = interactions.getCursor("codex", event.session_id);
   if (!cursor) {
     cursor = {
       source: "codex",
       sessionId: event.session_id,
       transcriptPath: event.transcript_path,
+      cwd: event.cwd,
       byteOffset: 0,
       updatedAt: new Date().toISOString(),
     };
@@ -49,6 +47,7 @@ if (event.hook_event_name === "Stop") {
       },
     );
     cursor.byteOffset = endOffset;
+    cursor.cwd = event.cwd;
     interactions.upsertCursor(cursor);
   } catch (error) {
     await logger(error);

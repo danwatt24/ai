@@ -6,20 +6,25 @@ import {
   drizzle,
   type BetterSQLite3Database,
 } from "drizzle-orm/better-sqlite3";
+import { fileURLToPath } from "node:url";
 import {
   schema,
   type Cursor,
-  type Interaction,
   type InsertCursor,
   type InsertInteraction,
+  type Interaction,
 } from "./schema";
 
 const { interactions, cursors, entities, topics, revisions, revisionSources } = schema;
 
+const _dbPath = fileURLToPath(
+  new URL("../../interactions.db", import.meta.url),
+);
+
 export class RelationalDb {
   private _db: BetterSQLite3Database<typeof schema>;
 
-  constructor(dbPath: string) {
+  constructor(dbPath = _dbPath) {
     const sqlite = new Database(dbPath);
     sqlite.pragma("foreign_keys = ON");
     this._db = drizzle(sqlite, { schema });
@@ -163,6 +168,36 @@ export class RelationalDb {
       .get();
   }
 
+  getSessions(workspace?: string) {
+    const lastActivity = sql<string>`coalesce(max(${interactions.createdAt}), ${cursors.updatedAt})`;
+    return this._db
+      .select({
+        source: cursors.source,
+        sessionId: cursors.sessionId,
+        cwd: cursors.cwd,
+        lastActivity,
+      })
+      .from(cursors)
+      .leftJoin(
+        interactions,
+        and(
+          eq(interactions.source, cursors.source),
+          eq(interactions.sessionId, cursors.sessionId),
+        ),
+      )
+      .where(
+        workspace ? sql`instr(${cursors.cwd}, ${workspace}) > 0` : undefined,
+      )
+      .groupBy(
+        cursors.source,
+        cursors.sessionId,
+        cursors.cwd,
+        cursors.updatedAt,
+      )
+      .orderBy(desc(lastActivity), asc(cursors.sessionId))
+      .all();
+  }
+
   getResponseSpan(match: Interaction) {
     const session = and(
       eq(interactions.source, match.source),
@@ -237,6 +272,7 @@ export class RelationalDb {
         target: [cursors.source, cursors.sessionId],
         set: {
           transcriptPath: values.transcriptPath,
+          cwd: values.cwd,
           byteOffset: values.byteOffset,
           updatedAt: values.updatedAt,
         },

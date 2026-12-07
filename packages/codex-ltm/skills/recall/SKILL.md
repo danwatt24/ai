@@ -29,6 +29,21 @@ Search uses SQLite FTS syntax, not semantic similarity. Multiple words require
 all terms to match a message; use `OR` for alternatives. Refine the query when
 results miss the intended topic.
 
+When directed toward another workspace or chat, discover imported sessions with:
+
+```sh
+npm --silent --prefix "<package-root>" run sessions -- --workspace curb
+```
+
+Omit `--workspace` to list all imported sessions. The filter is a case-sensitive
+substring of the stored workspace path. Results include `source`, `sessionId`,
+`cwd`, and `lastActivity`, newest first. A workspace can have multiple sessions;
+use the UUID as identity, not the workspace name. `cwd` is the latest observed
+hook workspace and may be null for sessions without that metadata. Last activity
+is the latest imported interaction timestamp, falling back to cursor update time
+when no interactions exist. This lists sessions only; it does not yet add
+session-scoped search, date ranges, or last-N-span retrieval.
+
 Search defaults to relevance ranking. For recent updates or the latest state,
 use `--sort recent` to order matching messages newest-first before selecting
 results. For example:

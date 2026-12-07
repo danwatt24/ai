@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { RelationalDb } from "./db";
 import { previewMemory, searchMemories } from "./memories";
@@ -31,8 +30,8 @@ if (!["preview", "conversation", "raw"].includes(detail)) {
 if (args.span && detail === "preview") {
   throw new Error("Use conversation or raw detail when reading a span");
 }
-const dbPath = fileURLToPath(new URL("../interactions.db", import.meta.url));
-const interactions = new RelationalDb(dbPath);
+
+const interactions = new RelationalDb();
 const results = args.span
   ? [{ span: interactions.getResponseSpanById(Number(args.span)), matchedIds: [], excerpts: [] }]
   : searchMemories(interactions, query, sessionId, 5, sort);
