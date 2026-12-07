@@ -8,6 +8,4 @@ const { values: args } = parseArgs({
 });
 
 const db = new RelationalDb();
-console.log(
-  JSON.stringify({ sessions: db.getSessions(args.workspace) }, null, 2),
-);
+console.log(JSON.stringify({ sessions: db.getSessions(args.workspace) }, null, 2));

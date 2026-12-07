@@ -1,11 +1,6 @@
 import Database from "better-sqlite3";
-import {
-  and, asc, desc, eq, getTableColumns, gt, gte, lt, lte, ne, or, sql,
-} from "drizzle-orm";
-import {
-  drizzle,
-  type BetterSQLite3Database,
-} from "drizzle-orm/better-sqlite3";
+import { and, asc, desc, eq, getTableColumns, gt, gte, lt, lte, ne, or, sql } from "drizzle-orm";
+import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { fileURLToPath } from "node:url";
 import {
   schema,
@@ -17,9 +12,7 @@ import {
 
 const { interactions, cursors, entities, topics, revisions, revisionSources } = schema;
 
-const _dbPath = fileURLToPath(
-  new URL("../../interactions.db", import.meta.url),
-);
+const _dbPath = fileURLToPath(new URL("../../interactions.db", import.meta.url));
 
 export class RelationalDb {
   private _db: BetterSQLite3Database<typeof schema>;
@@ -52,9 +45,11 @@ export class RelationalDb {
 
   createEntity(name: string) {
     const now = new Date().toISOString();
-    return this._db.insert(entities)
+    return this._db
+      .insert(entities)
       .values({ name, createdAt: now, updatedAt: now })
-      .returning().get();
+      .returning()
+      .get();
   }
 
   getEntities() {
@@ -63,14 +58,20 @@ export class RelationalDb {
 
   createTopic(entityId: number, name: string) {
     const now = new Date().toISOString();
-    return this._db.insert(topics)
+    return this._db
+      .insert(topics)
       .values({ entityId, name, createdAt: now, updatedAt: now })
-      .returning().get();
+      .returning()
+      .get();
   }
 
   getTopics(entityId: number) {
-    return this._db.select().from(topics)
-      .where(eq(topics.entityId, entityId)).orderBy(asc(topics.id)).all();
+    return this._db
+      .select()
+      .from(topics)
+      .where(eq(topics.entityId, entityId))
+      .orderBy(asc(topics.id))
+      .all();
   }
 
   getTopic(id: number) {
@@ -84,78 +85,90 @@ export class RelationalDb {
     sourceSpanIds?: number[];
   }) {
     return this._db.transaction((tx) => {
-      const previous = tx.select({ id: revisions.id }).from(revisions)
+      const previous = tx
+        .select({ id: revisions.id })
+        .from(revisions)
         .where(eq(revisions.topicId, update.topicId))
-        .orderBy(desc(revisions.id)).get();
+        .orderBy(desc(revisions.id))
+        .get();
       const now = new Date().toISOString();
-      const revision = tx.insert(revisions).values({
-        topicId: update.topicId,
-        content: update.content,
-        previousRevisionId: previous?.id,
-        createdAt: now,
-      }).returning().get();
+      const revision = tx
+        .insert(revisions)
+        .values({
+          topicId: update.topicId,
+          content: update.content,
+          previousRevisionId: previous?.id,
+          createdAt: now,
+        })
+        .returning()
+        .get();
 
       if (update.sourceSpanIds?.length) {
-        tx.insert(revisionSources).values(update.sourceSpanIds.map((spanId) => ({
-          revisionId: revision.id,
-          spanId,
-        }))).run();
+        tx.insert(revisionSources)
+          .values(
+            update.sourceSpanIds.map((spanId) => ({
+              revisionId: revision.id,
+              spanId,
+            })),
+          )
+          .run();
       }
 
-      tx.update(topics).set({ conclusion: update.conclusion, updatedAt: now })
-        .where(eq(topics.id, update.topicId)).run();
+      tx.update(topics)
+        .set({ conclusion: update.conclusion, updatedAt: now })
+        .where(eq(topics.id, update.topicId))
+        .run();
       return revision;
     });
   }
 
   getRevisions(topicId: number) {
-    const history = this._db.select().from(revisions)
-      .where(eq(revisions.topicId, topicId)).orderBy(asc(revisions.id)).all();
-    const sources = this._db.select({
-      revisionId: revisionSources.revisionId,
-      spanId: revisionSources.spanId,
-    }).from(revisionSources)
+    const history = this._db
+      .select()
+      .from(revisions)
+      .where(eq(revisions.topicId, topicId))
+      .orderBy(asc(revisions.id))
+      .all();
+    const sources = this._db
+      .select({
+        revisionId: revisionSources.revisionId,
+        spanId: revisionSources.spanId,
+      })
+      .from(revisionSources)
       .innerJoin(revisions, eq(revisionSources.revisionId, revisions.id))
       .where(eq(revisions.topicId, topicId))
-      .orderBy(asc(revisionSources.spanId)).all();
+      .orderBy(asc(revisionSources.spanId))
+      .all();
 
     return history.map((revision) => ({
       ...revision,
-      sourceSpanIds: sources.filter((source) => source.revisionId === revision.id)
+      sourceSpanIds: sources
+        .filter((source) => source.revisionId === revision.id)
         .map((source) => source.spanId),
     }));
   }
 
-  search(
-    query: string,
-    sessionId?: string,
-    limit = 5,
-    sort: "relevance" | "recent" = "relevance",
-  ) {
+  search(query: string, sessionId?: string, limit = 5, sort: "relevance" | "recent" = "relevance") {
     return this._db
       .select({
         ...getTableColumns(interactions),
         excerpt: sql<string>`snippet(interactions_fts, 0, '[', ']', ' ... ', 32)`,
       })
       .from(interactions)
-      .innerJoin(
-        sql`interactions_fts`,
-        eq(interactions.id, sql`interactions_fts.rowid`),
-      )
+      .innerJoin(sql`interactions_fts`, eq(interactions.id, sql`interactions_fts.rowid`))
       .where(
         and(
           sql`interactions_fts match ${query}`,
           sessionId === undefined
             ? undefined
-            : or(
-                ne(interactions.sessionId, sessionId),
-                eq(interactions.recallable, true),
-              ),
+            : or(ne(interactions.sessionId, sessionId), eq(interactions.recallable, true)),
         ),
       )
-      .orderBy(...(sort === "recent"
-        ? [desc(interactions.createdAt), desc(interactions.id)]
-        : [sql`interactions_fts.rank`]))
+      .orderBy(
+        ...(sort === "recent"
+          ? [desc(interactions.createdAt), desc(interactions.id)]
+          : [sql`interactions_fts.rank`]),
+      )
       .limit(limit)
       .all();
   }
@@ -180,20 +193,10 @@ export class RelationalDb {
       .from(cursors)
       .leftJoin(
         interactions,
-        and(
-          eq(interactions.source, cursors.source),
-          eq(interactions.sessionId, cursors.sessionId),
-        ),
+        and(eq(interactions.source, cursors.source), eq(interactions.sessionId, cursors.sessionId)),
       )
-      .where(
-        workspace ? sql`instr(${cursors.cwd}, ${workspace}) > 0` : undefined,
-      )
-      .groupBy(
-        cursors.source,
-        cursors.sessionId,
-        cursors.cwd,
-        cursors.updatedAt,
-      )
+      .where(workspace ? sql`instr(${cursors.cwd}, ${workspace}) > 0` : undefined)
+      .groupBy(cursors.source, cursors.sessionId, cursors.cwd, cursors.updatedAt)
       .orderBy(desc(lastActivity), asc(cursors.sessionId))
       .all();
   }
@@ -251,11 +254,7 @@ export class RelationalDb {
   }
 
   getResponseSpanById(id: number) {
-    const match = this._db
-      .select()
-      .from(interactions)
-      .where(eq(interactions.id, id))
-      .get();
+    const match = this._db.select().from(interactions).where(eq(interactions.id, id)).get();
     if (!match) throw new Error(`Unknown span ID: ${id}`);
     return this.getResponseSpan(match);
   }
@@ -285,20 +284,12 @@ export class RelationalDb {
       .insert(interactions)
       .values(event)
       .onConflictDoNothing({
-        target: [
-          interactions.source,
-          interactions.sessionId,
-          interactions.ordinal,
-        ],
+        target: [interactions.source, interactions.sessionId, interactions.ordinal],
       })
       .run();
   }
 
-  markRecallableBefore(
-    source: Interaction["source"],
-    sessionId: string,
-    ordinal: number,
-  ) {
+  markRecallableBefore(source: Interaction["source"], sessionId: string, ordinal: number) {
     this._db
       .update(interactions)
       .set({ recallable: true })
@@ -313,10 +304,9 @@ export class RelationalDb {
   }
 
   excludeNewestMatching(
-    message: Pick<
-      Interaction,
-      "source" | "sessionId" | "role" | "contentHash" | "content"
-    > & { beforeOrdinal: number },
+    message: Pick<Interaction, "source" | "sessionId" | "role" | "contentHash" | "content"> & {
+      beforeOrdinal: number;
+    },
   ) {
     const match = this._db
       .select({ id: interactions.id })

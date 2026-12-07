@@ -7,11 +7,14 @@ export function searchMemories(
   limit = 5,
   sort: "relevance" | "recent" = "relevance",
 ) {
-  const memories = new Map<number, {
-    span: ReturnType<RelationalDb["getResponseSpan"]>;
-    matchedIds: number[];
-    excerpts: { role: string; content: string }[];
-  }>();
+  const memories = new Map<
+    number,
+    {
+      span: ReturnType<RelationalDb["getResponseSpan"]>;
+      matchedIds: number[];
+      excerpts: { role: string; content: string }[];
+    }
+  >();
 
   for (const match of interactions.search(query, sessionId, limit, sort)) {
     const span = interactions.getResponseSpan(match);
@@ -30,9 +33,10 @@ export function searchMemories(
   return [...memories.values()];
 }
 
-export function previewMemory(
-  { span, excerpts }: Pick<ReturnType<typeof searchMemories>[number], "span" | "excerpts">,
-) {
+export function previewMemory({
+  span,
+  excerpts,
+}: Pick<ReturnType<typeof searchMemories>[number], "span" | "excerpts">) {
   return {
     spanId: span.id,
     startDate: span.messages[0].createdAt,

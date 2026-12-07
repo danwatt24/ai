@@ -23,9 +23,7 @@ export const interactions = sqliteTable(
       enum: ["user", "commentary", "final_answer"],
     }).notNull(),
     contentHash: text("content_hash").notNull(),
-    recallable: integer("recallable", { mode: "boolean" })
-      .notNull()
-      .default(false),
+    recallable: integer("recallable", { mode: "boolean" }).notNull().default(false),
     createdAt: text("created_at").notNull(),
   },
   (table) => [
@@ -59,10 +57,7 @@ export const cursors = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.source, table.sessionId] }),
-    unique("unique__cursors__source__transcript_path").on(
-      table.source,
-      table.transcriptPath,
-    ),
+    unique("unique__cursors__source__transcript_path").on(table.source, table.transcriptPath),
   ],
 );
 
@@ -122,5 +117,10 @@ export const revisionSources = sqliteTable(
 );
 
 export const schema = {
-  interactions, cursors, entities, topics, revisions, revisionSources,
+  interactions,
+  cursors,
+  entities,
+  topics,
+  revisions,
+  revisionSources,
 };

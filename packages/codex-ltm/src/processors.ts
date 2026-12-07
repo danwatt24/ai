@@ -2,11 +2,7 @@ import type { Interaction, RelationalDb } from "./db";
 import type { Backfill, Hook } from "./types";
 import { hashContent } from "./utils";
 
-function message(
-  parsed: Backfill.EventMessageLine,
-  event: Hook.Event,
-  interactions: RelationalDb,
-) {
+function message(parsed: Backfill.EventMessageLine, event: Hook.Event, interactions: RelationalDb) {
   if (!parsed.payload.item) return;
   const item = parsed.payload.item;
   let contentType: Interaction["contentType"] = "user";
@@ -38,11 +34,7 @@ function message(
   });
 }
 
-function compacted(
-  parsed: Backfill.CompactedLine,
-  event: Hook.Event,
-  interactions: RelationalDb,
-) {
+function compacted(parsed: Backfill.CompactedLine, event: Hook.Event, interactions: RelationalDb) {
   const { replacement_history, retained_context } = parsed.payload;
   const messages: Pick<Interaction, "role" | "content">[] = [];
 
@@ -56,12 +48,9 @@ function compacted(
   }
 
   const replacementUsers = new Set(
-    messages
-      .filter((message) => message.role === "user")
-      .map((message) => message.content),
+    messages.filter((message) => message.role === "user").map((message) => message.content),
   );
-  const { user_messages = [], assistant_messages = [] } =
-    retained_context || {};
+  const { user_messages = [], assistant_messages = [] } = retained_context || {};
   for (const message of user_messages) {
     if (!replacementUsers.has(message.text)) {
       messages.push({ role: "user", content: message.text });

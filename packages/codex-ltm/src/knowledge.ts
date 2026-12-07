@@ -1,7 +1,10 @@
 import { parseArgs } from "node:util";
 import { RelationalDb } from "./db";
 
-const { positionals: [command], values: args } = parseArgs({
+const {
+  positionals: [command],
+  values: args,
+} = parseArgs({
   allowPositionals: true,
   options: {
     entity: { type: "string" },

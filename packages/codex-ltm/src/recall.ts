@@ -13,9 +13,7 @@ const { positionals, values: args } = parseArgs({
   },
 });
 const query = positionals.join(" ");
-const sessionId = args["include-active"]
-  ? undefined
-  : process.env.CODEX_THREAD_ID;
+const sessionId = args["include-active"] ? undefined : process.env.CODEX_THREAD_ID;
 if (!args.span && !args["include-active"] && !sessionId) {
   throw new Error("Search requires CODEX_THREAD_ID; use --include-active outside Codex");
 }
@@ -33,7 +31,13 @@ if (args.span && detail === "preview") {
 
 const interactions = new RelationalDb();
 const results = args.span
-  ? [{ span: interactions.getResponseSpanById(Number(args.span)), matchedIds: [], excerpts: [] }]
+  ? [
+      {
+        span: interactions.getResponseSpanById(Number(args.span)),
+        matchedIds: [],
+        excerpts: [],
+      },
+    ]
   : searchMemories(interactions, query, sessionId, 5, sort);
 const recalled = results.map(({ span, excerpts }) => {
   const metadata = {

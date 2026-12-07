@@ -8,6 +8,8 @@
   },
   "types": "./src/index.ts",
   "scripts": {
+    "format": "prettier --write \"src/**/*.ts\" \"*.json\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"*.json\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "backfill": "tsx src/backfill.ts",
     "hook": "tsx src/index.ts",
