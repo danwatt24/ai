@@ -1,5 +1,5 @@
 import { RelationalDb } from "./db";
-import { implicitRecall } from "./implicitRecall";
+import { knowledgeRecall } from "./knowledgeRecall";
 import { processor } from "./processors";
 import type { Backfill, Hook } from "./types";
 import { logger, readJsonlFromOffset } from "./utils";
@@ -13,7 +13,7 @@ for await (const chunk of process.stdin) {
 const input = Buffer.concat(chunks).toString("utf8");
 const event = JSON.parse(input) as Hook.Event;
 if (event.hook_event_name === "UserPromptSubmit") {
-  await implicitRecall(event, new RelationalDb());
+  await knowledgeRecall(event, new RelationalDb());
 }
 if (event.hook_event_name === "Stop") {
   await logger(event);

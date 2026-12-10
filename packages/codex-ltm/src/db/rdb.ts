@@ -259,6 +259,34 @@ export class RelationalDb {
     return this.getResponseSpan(match);
   }
 
+  getSessionSpans(sessionId: string, limit = 5, from?: string, to?: string) {
+    const anchors = this._db.all<{ id: number }>(sql`
+      with numbered as (
+        select source, ordinal, created_at,
+          coalesce(sum(case when content_type = 'final_answer' then 1 else 0 end)
+            over (partition by source order by ordinal
+              rows between unbounded preceding and 1 preceding), 0) as span_number
+        from interactions
+        where session_id = ${sessionId}
+      ), spans as (
+        select source, max(ordinal) as end_ordinal,
+          min(julianday(created_at)) as start_time,
+          max(julianday(created_at)) as end_time
+        from numbered
+        group by source, span_number
+      )
+      select i.id from spans
+      join interactions i on i.source = spans.source
+        and i.session_id = ${sessionId} and i.ordinal = spans.end_ordinal
+      where ${from ? sql`spans.end_time >= julianday(${from})` : sql`1`}
+        and ${to ? sql`spans.start_time < julianday(${to})` : sql`1`}
+      order by i.ordinal desc
+      limit ${limit}
+    `);
+
+    return anchors.reverse().map(({ id }) => this.getResponseSpanById(id));
+  }
+
   upsertCursor(cursor: InsertCursor) {
     const values: InsertCursor = {
       ...cursor,

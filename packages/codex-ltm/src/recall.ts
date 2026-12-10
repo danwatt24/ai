@@ -9,19 +9,38 @@ const { positionals, values: args } = parseArgs({
     detail: { type: "string" },
     span: { type: "string" },
     sort: { type: "string" },
+    session: { type: "string" },
+    limit: { type: "string" },
+    from: { type: "string" },
+    to: { type: "string" },
     "include-active": { type: "boolean", default: false },
   },
 });
 const query = positionals.join(" ");
 const sessionId = args["include-active"] ? undefined : process.env.CODEX_THREAD_ID;
-if (!args.span && !args["include-active"] && !sessionId) {
+if (!args.span && !args.session && !args["include-active"] && !sessionId) {
   throw new Error("Search requires CODEX_THREAD_ID; use --include-active outside Codex");
 }
 const sort = args.sort ?? "relevance";
 if (sort !== "relevance" && sort !== "recent") {
   throw new Error("Sort must be relevance or recent");
 }
-const detail = args.detail ?? (args.span ? "conversation" : "preview");
+if (args.session && (query || args.span || args.sort)) {
+  throw new Error("Session reads cannot be combined with keyword search, --span, or --sort");
+}
+if (
+  !args.session &&
+  (args.limit !== undefined || args.from !== undefined || args.to !== undefined)
+) {
+  throw new Error("--limit, --from, and --to require --session");
+}
+const limit = Number(args.limit ?? 5);
+if (!Number.isInteger(limit) || limit < 1) throw new Error("Limit must be a positive integer");
+const from = args.from === undefined ? undefined : new Date(args.from).toISOString();
+const to = args.to === undefined ? undefined : new Date(args.to).toISOString();
+if (from && to && from >= to) throw new Error("--from must be earlier than --to");
+
+const detail = args.detail ?? (args.span || args.session ? "conversation" : "preview");
 if (!["preview", "conversation", "raw"].includes(detail)) {
   throw new Error("Detail must be preview, conversation, or raw");
 }
@@ -38,7 +57,21 @@ const results = args.span
         excerpts: [],
       },
     ]
-  : searchMemories(interactions, query, sessionId, 5, sort);
+  : args.session
+    ? interactions.getSessionSpans(args.session, limit, from, to).map((span) => ({
+        span,
+        matchedIds: [],
+        excerpts: span.messages
+          .filter((message) => message.contentType !== "commentary")
+          .map((message) => ({
+            role: message.role === "agent" ? "assistant" : message.role,
+            content:
+              message.content.length > 240
+                ? `${message.content.slice(0, 240)} ...`
+                : message.content,
+          })),
+      }))
+    : searchMemories(interactions, query, sessionId, 5, sort);
 const recalled = results.map(({ span, excerpts }) => {
   const metadata = {
     spanId: span.id,
@@ -61,16 +94,19 @@ const recalled = results.map(({ span, excerpts }) => {
   };
 });
 
-const output = JSON.stringify({ query, detail, memories: recalled }, null, 2);
+const selection = args.session ? { sessionId: args.session, limit, from, to } : {};
+const output = JSON.stringify({ query, detail, ...selection, memories: recalled }, null, 2);
 const outputCharacters = output.length + 1;
 
 await logger({
   type: "memory.recalled",
-  operation: args.span ? "expand" : "search",
+  operation: args.span ? "expand" : args.session ? "session" : "search",
   query,
   detail,
   sort,
   sessionId,
+  targetSessionId: args.session,
+  ...(args.session ? { limit, from, to } : {}),
   includeActive: args["include-active"],
   memories: results.map(({ span, matchedIds }) => ({
     spanId: span.id,
