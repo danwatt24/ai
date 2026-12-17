@@ -1,7 +1,7 @@
-import type { RelationalDb } from "./db";
+import type { InteractionsDb } from "./db";
 
 export function searchMemories(
-  interactions: RelationalDb,
+  interactions: InteractionsDb,
   query: string,
   sessionId?: string,
   limit = 5,
@@ -10,7 +10,7 @@ export function searchMemories(
   const memories = new Map<
     number,
     {
-      span: ReturnType<RelationalDb["getResponseSpan"]>;
+      span: ReturnType<InteractionsDb["getResponseSpan"]>;
       matchedIds: number[];
       excerpts: { role: string; content: string }[];
     }

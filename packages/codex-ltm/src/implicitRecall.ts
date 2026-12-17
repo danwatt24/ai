@@ -1,4 +1,4 @@
-import type { RelationalDb } from "./db";
+import type { InteractionsDb } from "./db";
 import { previewMemory, searchMemories } from "./memories";
 import type { Hook } from "./types";
 import { logger, readJsonlFromOffset } from "./utils";
@@ -47,7 +47,7 @@ const stopPhrases = ["alright", "sounds good", "that's fair", "side note", "go f
 
 export async function implicitRecall(
   event: Extract<Hook.Event, { hook_event_name: "UserPromptSubmit" }>,
-  interactions: RelationalDb,
+  interactions: InteractionsDb,
 ) {
   let effort: string | undefined;
   const cursor = interactions.getCursor("codex", event.session_id);

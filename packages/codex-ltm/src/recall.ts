@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { RelationalDb } from "./db";
+import { InteractionsDb, interactionsDbPath } from "./db";
 import { previewMemory, searchMemories } from "./memories";
 import { logger } from "./utils";
 
@@ -48,7 +48,7 @@ if (args.span && detail === "preview") {
   throw new Error("Use conversation or raw detail when reading a span");
 }
 
-const interactions = new RelationalDb();
+const interactions = new InteractionsDb(interactionsDbPath);
 const results = args.span
   ? [
       {

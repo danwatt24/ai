@@ -1,12 +1,7 @@
-export { RelationalDb } from "./rdb";
-export type {
-  Cursor,
-  Entity,
-  InsertEntity,
-  InsertInteraction,
-  InsertRevision,
-  InsertTopic,
-  Interaction,
-  Revision,
-  Topic,
-} from "./schema";
+import { fileURLToPath } from "node:url";
+
+export { InteractionsDb } from "./interactionsDb";
+export type { Cursor, InsertInteraction, Interaction } from "./schema";
+
+export const interactionsDbPath = fileURLToPath(new URL("../../interactions.db", import.meta.url));
+export const knowledgeDbPath = fileURLToPath(new URL("../../knowledge.db", import.meta.url));

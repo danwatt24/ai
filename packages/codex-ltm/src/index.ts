@@ -1,4 +1,4 @@
-import { RelationalDb } from "./db";
+import { InteractionsDb, interactionsDbPath, knowledgeDbPath } from "./db";
 import { knowledgeRecall } from "./knowledgeRecall";
 import { processor } from "./processors";
 import type { Backfill, Hook } from "./types";
@@ -13,11 +13,11 @@ for await (const chunk of process.stdin) {
 const input = Buffer.concat(chunks).toString("utf8");
 const event = JSON.parse(input) as Hook.Event;
 if (event.hook_event_name === "UserPromptSubmit") {
-  await knowledgeRecall(event, new RelationalDb());
+  await knowledgeRecall(event, knowledgeDbPath, interactionsDbPath);
 }
 if (event.hook_event_name === "Stop") {
   await logger(event);
-  const interactions = new RelationalDb();
+  const interactions = new InteractionsDb(interactionsDbPath);
   let cursor = interactions.getCursor("codex", event.session_id);
   if (!cursor) {
     cursor = {

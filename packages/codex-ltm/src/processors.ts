@@ -1,8 +1,12 @@
-import type { Interaction, RelationalDb } from "./db";
+import type { Interaction, InteractionsDb } from "./db";
 import type { Backfill, Hook } from "./types";
 import { hashContent } from "./utils";
 
-function message(parsed: Backfill.EventMessageLine, event: Hook.Event, interactions: RelationalDb) {
+function message(
+  parsed: Backfill.EventMessageLine,
+  event: Hook.Event,
+  interactions: InteractionsDb,
+) {
   if (!parsed.payload.item) return;
   const item = parsed.payload.item;
   let contentType: Interaction["contentType"] = "user";
@@ -34,7 +38,11 @@ function message(parsed: Backfill.EventMessageLine, event: Hook.Event, interacti
   });
 }
 
-function compacted(parsed: Backfill.CompactedLine, event: Hook.Event, interactions: RelationalDb) {
+function compacted(
+  parsed: Backfill.CompactedLine,
+  event: Hook.Event,
+  interactions: InteractionsDb,
+) {
   const { replacement_history, retained_context } = parsed.payload;
   const messages: Pick<Interaction, "role" | "content">[] = [];
 

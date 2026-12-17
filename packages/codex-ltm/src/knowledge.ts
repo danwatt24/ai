@@ -1,5 +1,6 @@
+import { KnowledgeGraph } from "knowledge-graph";
 import { parseArgs } from "node:util";
-import { RelationalDb } from "./db";
+import { knowledgeDbPath } from "./db";
 
 const {
   positionals: [command],
@@ -22,7 +23,8 @@ function required(name: "entity" | "topic" | "name" | "content" | "conclusion") 
   return value;
 }
 
-const db = new RelationalDb();
+const db = new KnowledgeGraph(knowledgeDbPath);
+db.migrate();
 let result;
 
 switch (command) {
@@ -50,7 +52,10 @@ switch (command) {
       topicId: Number(required("topic")),
       content: required("content"),
       conclusion: required("conclusion"),
-      sourceSpanIds: args.span?.map(Number),
+      sources: args.span?.map((spanId) => ({
+        kind: "conversation",
+        locator: { spanId: Number(spanId) },
+      })),
     });
     break;
   default:

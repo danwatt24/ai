@@ -1,6 +1,7 @@
+import { KnowledgeGraph } from "knowledge-graph";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import type { RelationalDb } from "./db";
+import { InteractionsDb } from "./db";
 import type { Hook } from "./types";
 import { logger } from "./utils";
 
@@ -20,11 +21,24 @@ const outputSchema = fileURLToPath(new URL("./knowledgeRecall.schema.json", impo
 
 export async function knowledgeRecall(
   event: Extract<Hook.Event, { hook_event_name: "UserPromptSubmit" }>,
-  db: RelationalDb,
+  knowledgeDbPath: string,
+  interactionsDbPath: string,
 ) {
   const started = Date.now();
   try {
-    const previousSpan = db
+    const graph = new KnowledgeGraph(knowledgeDbPath);
+    graph.migrate();
+    const interactions = new InteractionsDb(interactionsDbPath);
+    const knowledge = graph.getEntities().map((entity) => ({
+      id: entity.id,
+      name: entity.name,
+      topics: graph.getTopics(entity.id).map(({ id, name, conclusion }) => ({
+        id,
+        name,
+        conclusion,
+      })),
+    }));
+    const previousSpan = interactions
       .getSessionSpans(event.session_id, 2)
       .findLast(
         (span) =>
@@ -35,15 +49,6 @@ export async function knowledgeRecall(
       response: previousSpan.messages.findLast((message) => message.contentType === "final_answer")
         ?.content,
     };
-    const knowledge = db.getEntities().map((entity) => ({
-      id: entity.id,
-      name: entity.name,
-      topics: db.getTopics(entity.id).map(({ id, name, conclusion }) => ({
-        id,
-        name,
-        conclusion,
-      })),
-    }));
     const env = { ...process.env };
     delete env.OPENAI_API_KEY;
     delete env.CODEX_API_KEY;

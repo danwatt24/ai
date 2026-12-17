@@ -32,7 +32,8 @@ npm --silent --prefix "<package-root>" run knowledge -- topic --topic 1
 npm --silent --prefix "<package-root>" run knowledge -- revisions --topic 1
 ```
 
-Revisions include `sourceSpanIds`; expand relevant evidence through recall:
+Revisions include `sources` with a `kind` and `locator`. For `conversation`
+sources, expand `locator.spanId` through recall:
 
 ```sh
 npm --silent --prefix "<package-root>" run recall -- --span 2794
@@ -93,6 +94,7 @@ conclusion if it remains accurate. Do not substitute only the latest delta or
 silently turn a proposal into an agreement.
 
 The command atomically links the preceding revision and updates the conclusion;
-earlier revisions remain unchanged. Supporting span IDs are optional: use real
+earlier revisions remain unchanged. `--span` records a `conversation` source with
+the span ID in its locator. Supporting span IDs are optional: use real
 IDs from recall when available, never invented ones. The caller supplies the
 interpretation; there is no automatic summarization or classification.

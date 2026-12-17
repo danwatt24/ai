@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { RelationalDb } from "./db";
+import { InteractionsDb, interactionsDbPath } from "./db";
 
 const { values: args } = parseArgs({
   options: {
@@ -7,5 +7,5 @@ const { values: args } = parseArgs({
   },
 });
 
-const db = new RelationalDb();
+const db = new InteractionsDb(interactionsDbPath);
 console.log(JSON.stringify({ sessions: db.getSessions(args.workspace) }, null, 2));
