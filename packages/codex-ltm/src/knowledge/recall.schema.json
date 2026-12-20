@@ -1,6 +1,7 @@
 {
   "type": "object",
   "properties": {
+    "status": { "type": "string", "enum": ["relevant", "no_match"] },
     "topicIds": {
       "type": "array",
       "items": { "type": "integer" }
@@ -8,6 +9,6 @@
     "context": { "type": "string" },
     "reason": { "type": "string" }
   },
-  "required": ["topicIds", "context", "reason"],
+  "required": ["status", "topicIds", "context", "reason"],
   "additionalProperties": false
 }
