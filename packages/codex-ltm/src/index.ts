@@ -1,5 +1,5 @@
 import { InteractionsDb, interactionsDbPath, knowledgeDbPath } from "./db";
-import { knowledgeRecall } from "./knowledgeRecall";
+import { knowledgeRecall } from "./knowledge/recall";
 import { processor } from "./processors";
 import type { Backfill, Hook } from "./types";
 import { logger, readJsonlFromOffset } from "./utils";

@@ -13,6 +13,10 @@ Resolve this file's source directory, following symlinks. The package root is tw
 directories above it. Replace `<package-root>` below with that absolute path.
 Commands return JSON through stdout.
 
+For suspected data loss, database damage, failed writes or backup errors, use
+[knowledge-recovery](../knowledge-recovery/SKILL.md) before retrying a write
+or restoring a snapshot. A write may have committed even if the command failed.
+
 ## Read
 
 When prior understanding matters, discover the entity and relevant topics, then

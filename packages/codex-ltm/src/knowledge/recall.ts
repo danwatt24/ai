@@ -1,9 +1,9 @@
-import { KnowledgeGraph } from "knowledge-graph";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { InteractionsDb } from "./db";
-import type { Hook } from "./types";
-import { logger } from "./utils";
+import { InteractionsDb } from "../db";
+import type { Hook } from "../types";
+import { logger } from "../utils";
+import { openKnowledgeGraph } from "./openKnowledgeGraph";
 
 const instructions = `Select stored knowledge that would materially help answer the supplied prompt.
 Use only the supplied knowledge snapshot. Do not invoke tools or access files.
@@ -16,8 +16,8 @@ Do not select topics merely because they share words with the prompt.
 If no stored knowledge would help, return topicIds: [], context: "", and explain why.
 Acknowledgments and self-contained requests often need nothing. Do not force recall.`;
 
-const packageRoot = fileURLToPath(new URL("../", import.meta.url));
-const outputSchema = fileURLToPath(new URL("./knowledgeRecall.schema.json", import.meta.url));
+const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
+const outputSchema = fileURLToPath(new URL("./recall.schema.json", import.meta.url));
 
 export async function knowledgeRecall(
   event: Extract<Hook.Event, { hook_event_name: "UserPromptSubmit" }>,
@@ -26,8 +26,7 @@ export async function knowledgeRecall(
 ) {
   const started = Date.now();
   try {
-    const graph = new KnowledgeGraph(knowledgeDbPath);
-    graph.migrate();
+    const { graph } = await openKnowledgeGraph(knowledgeDbPath);
     const interactions = new InteractionsDb(interactionsDbPath);
     const knowledge = graph.getEntities().map((entity) => ({
       id: entity.id,
