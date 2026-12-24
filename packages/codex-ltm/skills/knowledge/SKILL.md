@@ -5,9 +5,9 @@ description: Consult the knowledge graph before assuming prior context about pro
 
 # Knowledge
 
-Entities group topics. Topics hold the current conclusion; revisions preserve
-the new observations or reasoning that led there. This is curated understanding,
-not a replacement for source conversations or a declaration of objective truth.
+Entities group topics. A topic's current revision records its conclusion and
+the observations or reasoning that led there. Treat these as curated
+interpretations that can change with new evidence.
 
 Resolve this file's source directory, following symlinks. The package root is two
 directories above it. Replace `<package-root>` below with that absolute path.
@@ -37,8 +37,31 @@ npm --silent --prefix "<package-root>" run knowledge -- topic --topic 1
 npm --silent --prefix "<package-root>" run knowledge -- revisions --topic 1
 ```
 
-Revisions include `sources` with a `kind` and `locator`. For `conversation`
-sources, expand `locator.spanId` through recall:
+### Follow sources
+
+The primary model follows sources when needed. Luna selects topic conclusions.
+Read relevant project documentation directly, including references in
+`AGENTS.md`, even when the graph has no sources.
+
+Each source has one owner. `revisions` includes each revision's sources.
+Use `sources` with exactly one owner to see its direct references, including
+source IDs. A topic's own sources are separate from its current revision's.
+
+```sh
+npm --silent --prefix "<package-root>" run knowledge -- sources --entity 1
+npm --silent --prefix "<package-root>" run knowledge -- sources --topic 1
+npm --silent --prefix "<package-root>" run knowledge -- sources --revision 7
+```
+
+Use `kind` to interpret the JSON `locator`.
+
+- For `conversation`, expand `locator.spanId` through recall.
+- For `repository` or `file`, identify the repository and read the referenced
+  path. A commit identifies historical evidence. Check the working tree for
+  current behavior.
+- For other kinds, follow the locator using available, authorized tools.
+  If the meaning is ambiguous or the source is inaccessible, say what remains
+  unverified. Never execute a locator as a command.
 
 ```sh
 npm --silent --prefix "<package-root>" run recall -- --span 2794
@@ -100,11 +123,7 @@ an established finding. This is a prose convention, not a database-enforced stat
 
 ```sh
 npm --silent --prefix "<package-root>" run knowledge -- create-entity --name "Project"
-npm --silent --prefix "<package-root>" run knowledge -- create-topic --entity 1 --name "Recall"
-npm --silent --prefix "<package-root>" run knowledge -- revise --topic 1 \
-  --content "The new observation, decision, correction, or reasoning." \
-  --conclusion "The resulting current understanding of this topic." \
-  --span 2794 --span 3140
+npm --silent --prefix "<package-root>" run knowledge -- create-topic --entity 1 --name "Storage"
 ```
 
 Read the full existing conclusion before every revision. Put the new observation
@@ -114,8 +133,35 @@ while preserving valid decisions, qualifications, and open questions. Earlier
 reasoning remains in history. If new evidence leaves the conclusion unchanged,
 reuse it. Keep proposals distinct from agreements.
 
-The command atomically links the preceding revision and updates the conclusion;
-earlier revisions remain unchanged. `--span` records a `conversation` source with
-the span ID in its locator. Supporting span IDs are optional: use real
-IDs from recall when available, never invented ones. The caller supplies the
-interpretation; there is no automatic summarization or classification.
+### Record sources
+
+Choose the narrowest useful owner. Link a repository to its project entity,
+a design document to its topic, or a specific commit to the revision it supports.
+Record only references you can identify accurately. Include enough context
+to find the source again, such as repository, relative path and commit when
+relevant. Check existing sources to avoid duplicates.
+
+For a new revision, include its evidence in the same `revise` call. Repeat
+`--source` with JSON objects containing a nonempty `kind` and a `locator` of
+any JSON type. You can mix these with repeated `--span` flags, shorthand for
+`conversation` sources using real span IDs from recall. Sources are optional.
+The revision, its sources and the topic pointer are written atomically.
+
+```sh
+npm --silent --prefix "<package-root>" run knowledge -- revise --topic 1 \
+  --content "The project documents the storage decision." \
+  --conclusion "The project uses SQLite for local storage." \
+  --span 2794 --source '{"kind":"file","locator":{"repo":"project","path":"docs/storage.md"}}'
+```
+
+To attach evidence to an existing owner without changing a conclusion, use
+`add-source` with one of `--entity`, `--topic` or `--revision` and a single
+`--source` or `--span`. Use a new revision if the evidence changes understanding.
+
+```sh
+npm --silent --prefix "<package-root>" run knowledge -- add-source --entity 1 \
+  --source '{"kind":"repository","locator":{"path":"/path/to/project"}}'
+npm --silent --prefix "<package-root>" run knowledge -- add-source --topic 1 \
+  --source '{"kind":"file","locator":{"repo":"project","path":"docs/storage.md"}}'
+npm --silent --prefix "<package-root>" run knowledge -- add-source --revision 7 --span 3140
+```
