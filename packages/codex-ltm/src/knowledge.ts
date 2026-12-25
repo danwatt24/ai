@@ -1,4 +1,4 @@
-import { runCommand } from "knowledge-graph/cli";
+import { runCommand } from "external-memory/cli";
 import { knowledgeDbPath } from "./db";
 import { openKnowledgeGraph } from "./knowledge/openKnowledgeGraph";
 

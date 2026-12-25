@@ -1,4 +1,4 @@
-import { KnowledgeGraph } from "knowledge-graph";
+import { KnowledgeGraph } from "external-memory";
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";

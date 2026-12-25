@@ -1,1 +1,1 @@
-../../../../node_modules/knowledge-graph/skills/knowledge/SKILL.md
+../../../../node_modules/external-memory/skills/knowledge/SKILL.md
