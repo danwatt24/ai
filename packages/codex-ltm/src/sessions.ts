@@ -1,11 +1,8 @@
-import { parseArgs } from "node:util";
-import { InteractionsDb, interactionsDbPath } from "./db";
+import { runRecallCommand } from "external-memory/cli";
+import { openInteractionRecall } from "./db";
 
-const { values: args } = parseArgs({
-  options: {
-    workspace: { type: "string" },
-  },
-});
-
-const db = new InteractionsDb(interactionsDbPath);
-console.log(JSON.stringify({ sessions: db.getSessions(args.workspace) }, null, 2));
+const { result } = runRecallCommand(openInteractionRecall(), [
+  "sessions",
+  ...process.argv.slice(2),
+]);
+console.log(JSON.stringify(result, null, 2));

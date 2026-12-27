@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { InteractionsDb } from "../db";
+import { codexSource, openInteractionRecall } from "../db";
 import type { Hook } from "../types";
 import { logger } from "../utils";
 import { openKnowledgeGraph } from "./openKnowledgeGraph";
@@ -23,12 +23,11 @@ const outputSchema = fileURLToPath(new URL("./recall.schema.json", import.meta.u
 export async function knowledgeRecall(
   event: Extract<Hook.Event, { hook_event_name: "UserPromptSubmit" }>,
   knowledgeDbPath: string,
-  interactionsDbPath: string,
 ) {
   const started = Date.now();
   try {
     const { graph } = await openKnowledgeGraph(knowledgeDbPath);
-    const interactions = new InteractionsDb(interactionsDbPath);
+    const interactions = openInteractionRecall();
     const knowledge = graph.getEntities().map((entity) => ({
       id: entity.id,
       name: entity.name,
@@ -39,7 +38,7 @@ export async function knowledgeRecall(
       })),
     }));
     const previousSpan = interactions
-      .getSessionSpans(event.session_id, 2)
+      .getSessionSpans(codexSource(event.session_id), { limit: 2 })
       .findLast(
         (span) =>
           span.complete && span.messages.every((message) => message.turnId !== event.turn_id),

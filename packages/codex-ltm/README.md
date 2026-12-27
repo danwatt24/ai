@@ -2,7 +2,8 @@
 
 `codex-ltm` connects Codex sessions to local memory. It captures conversations,
 provides explicit transcript search and supplies relevant topic conclusions to
-the primary model. The standalone `external-memory` library owns graph storage.
+the primary model. The `external-memory` library stores the graph and
+handles interaction ingestion, search and response spans.
 
 ## Local setup
 
@@ -21,17 +22,20 @@ npm --silent --prefix "/absolute/path/to/ai.github" run codex-hook
 
 ## What runs on each turn
 
-- **Stop** reads new records from the session transcript starting at the saved
-  byte offset. The cursor advances after processing succeeds. Replaying a record
-  is safe because source, session and ordinal identify it.
+- **Stop** reads the transcript from the saved byte offset. The
+  [adapter](src/processors.ts) extracts messages and the latest compaction's
+  retained context. XM commits messages, consumed bytes and recall eligibility
+  together. Skipped records also count toward the byte offset.
 - **UserPromptSubmit** runs [Luna](src/knowledge/recall.ts) with hooks disabled.
   Luna selects from graph conclusions and uses the previous completed exchange
   to resolve references. The primary model receives a short briefing with topic
   IDs (`relevant`) or `no_match`. Both indicate that recall succeeded.
 - **Explicit recall** searches user messages and final answers. Results expand
   to response spans delimited by final answers, so one span may contain several
-  prompts. Keyword search normally excludes the caller's active context.
-  Direct span and session reads remain available.
+  prompts. The adapter supplies the Codex source and `CODEX_THREAD_ID` so
+  search excludes ineligible matches in the active session. Use
+  `--include-active` outside Codex. Direct span and session reads remain
+  available without an active thread.
 
 ## Hook failures
 
@@ -71,11 +75,10 @@ commands worked again.
 [Database paths](src/db/index.ts) resolve relative to this package. Keep local
 databases, backups and diagnostic logs out of version control.
 
-- `interactions.db` stores messages, cursors and the search index. On a fresh
-  installation, run `npm run db:push` from this package to initialize the
-  interaction tables. On an existing database, review proposed changes first.
-  [InteractionsDb](src/db/interactionsDb.ts) manages the FTS index and trigger
-  outside the Drizzle schema.
+- `interactions.db` stores messages, cursors and the full-text index. XM
+  initializes and migrates it when the adapter opens it, including on reads.
+  Keep a copy before migrating. Replaying transcripts can reconstruct text,
+  but the original message IDs anchor graph references.
 - `knowledge.db` stores entities, conclusions, revisions and source references.
   A conversation source points to a local span in `interactions.db`. Preserve
   both databases to keep those references usable.

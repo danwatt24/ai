@@ -1,48 +1,9 @@
-import type { Interaction, InteractionsDb } from "./db";
+import type { InsertInteraction, Interaction } from "external-memory";
+import { codexSource, openInteractionRecall } from "./db";
 import type { Backfill, Hook } from "./types";
-import { hashContent } from "./utils";
+import { readJsonlFromOffset } from "./utils";
 
-function message(
-  parsed: Backfill.EventMessageLine,
-  event: Hook.Event,
-  interactions: InteractionsDb,
-) {
-  if (!parsed.payload.item) return;
-  const item = parsed.payload.item;
-  let contentType: Interaction["contentType"] = "user";
-  let role: Interaction["role"] = "unknown";
-  switch (item.type) {
-    case "AgentMessage":
-      contentType = item.phase;
-      role = "agent";
-      break;
-    case "UserMessage":
-      role = "user";
-      break;
-    default:
-      return;
-  }
-
-  const content = parsed.payload.item.content[0].text;
-  interactions.insert({
-    ordinal: parsed.ordinal,
-    sessionId: event.session_id,
-    turnId: parsed.payload.turn_id,
-    model: event.model,
-    role,
-    content,
-    contentType,
-    contentHash: hashContent(content),
-    createdAt: parsed.timestamp,
-    source: "codex",
-  });
-}
-
-function compacted(
-  parsed: Backfill.CompactedLine,
-  event: Hook.Event,
-  interactions: InteractionsDb,
-) {
+function retainedMessages(parsed: Backfill.CompactedLine) {
   const { replacement_history, retained_context } = parsed.payload;
   const messages: Pick<Interaction, "role" | "content">[] = [];
 
@@ -68,19 +29,54 @@ function compacted(
     messages.push({ role: "agent", content: message.text });
   }
 
-  interactions.markRecallableBefore("codex", event.session_id, parsed.ordinal);
-  for (const message of messages.reverse()) {
-    interactions.excludeNewestMatching({
-      ...message,
-      source: "codex",
-      sessionId: event.session_id,
-      beforeOrdinal: parsed.ordinal,
-      contentHash: hashContent(message.content),
-    });
-  }
+  return messages;
 }
 
-export const processor = {
-  message,
-  compacted,
-};
+export async function captureInteractions(event: Extract<Hook.Event, { hook_event_name: "Stop" }>) {
+  const ir = openInteractionRecall();
+  const source = codexSource(event.session_id);
+  const cursor = ir.getCursor(source);
+  const interactions: InsertInteraction[] = [];
+  let latest: Backfill.CompactedLine | undefined;
+
+  const bytesRead = await readJsonlFromOffset(
+    event.transcript_path,
+    cursor.position,
+    (line: Backfill.Line) => {
+      if (line.type === "compacted") {
+        latest = line;
+        return;
+      }
+      if (line.type !== "event_msg") return;
+      const item = line.payload.item;
+      if (item?.type !== "UserMessage" && item?.type !== "AgentMessage") return;
+      interactions.push({
+        ordinal: line.ordinal,
+        turnId: line.payload.turn_id,
+        model: event.model,
+        content: item.content[0].text,
+        contentType: item.type === "UserMessage" ? "user" : item.phase,
+        createdAt: line.timestamp,
+      });
+    },
+  );
+
+  if (!bytesRead) return;
+  ir.transaction(() => {
+    ir.ingest({
+      cursor,
+      interactions,
+      bytesRead,
+      transcriptPath: event.transcript_path,
+      cwd: event.cwd,
+    });
+    // Each compaction describes the full retained context at that boundary.
+    if (latest) {
+      ir.setRecallable({
+        source,
+        beforeOrdinal: latest.ordinal,
+        exclude: retainedMessages(latest),
+      });
+    }
+  });
+}

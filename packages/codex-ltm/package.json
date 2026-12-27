@@ -15,7 +15,6 @@
     "hook": "tsx src/index.ts",
     "recall": "tsx src/recall.ts",
     "sessions": "tsx src/sessions.ts",
-    "knowledge": "tsx src/knowledge.ts",
-    "db:push": "drizzle-kit push"
+    "knowledge": "tsx src/knowledge.ts"
   }
 }

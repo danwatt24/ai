@@ -1,12 +1,7 @@
-import { hash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { appendFile } from "node:fs/promises";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-
-export function hashContent(content: string) {
-  return hash("sha256", content);
-}
 
 export async function readJsonlFromOffset<T>(
   filePath: string,
@@ -29,7 +24,7 @@ export async function readJsonlFromOffset<T>(
     }
   }
 
-  return startOffset + stream.bytesRead;
+  return stream.bytesRead;
 }
 
 const logPath = fileURLToPath(new URL("../debug.jsonl", import.meta.url));
