@@ -1,4 +1,4 @@
-# Codex LTM field notes
+# Codex LTM
 
 `codex-ltm` connects Codex sessions to local memory. It captures conversations,
 provides explicit transcript search and supplies relevant topic conclusions to
@@ -27,11 +27,44 @@ npm --silent --prefix "/absolute/path/to/ai.github" run codex-hook
 - **UserPromptSubmit** runs [Luna](src/knowledge/recall.ts) with hooks disabled.
   Luna selects from graph conclusions and uses the previous completed exchange
   to resolve references. The primary model receives a short briefing with topic
-  IDs or `no_match`. Worker failures are logged and leave the prompt unchanged.
+  IDs (`relevant`) or `no_match`. Both indicate that recall succeeded.
 - **Explicit recall** searches user messages and final answers. Results expand
   to response spans delimited by final answers, so one span may contain several
   prompts. Keyword search normally excludes the caller's active context.
   Direct span and session reads remain available.
+
+## Hook failures
+
+When either hook catches an error, it logs details to `debug.jsonl` and
+returns a nonblocking `systemMessage` warning to Codex. If recall fails,
+the prompt proceeds without Luna's briefing. If saving an exchange fails,
+the next `Stop` can resume from the last saved byte offset.
+
+A hook that never starts cannot send a warning. If both recall markers
+are absent on a prompt where you expect Luna, check the active working
+directory and recent hook logs.
+
+### Hooks stop after a workspace rename
+
+An open Codex thread can retain the old working directory even after the
+project and saved thread show the new folder. Both hooks can then fail at
+startup in 0 ms, before the adapter logs anything to `debug.jsonl`. An
+absolute hook command still needs a valid working directory.
+
+1. Confirm the project points to the renamed folder. Compare it with the
+   active turn's `cwd` and sandbox writable roots. If a shell starts, run
+   `pwd -P` without overriding the working directory.
+2. Fully quit and reopen Codex, then resume the same thread. Check that
+   ordinary sandboxed commands work in the new directory.
+3. Send a prompt and check for a new `memory.recalled` entry in `debug.jsonl`.
+   After the reply finishes, verify the `Stop` entry and the session's
+   `cursors.byte_offset` in `interactions.db`. If the transcript is intact,
+   ingestion can catch up from the saved offset. Leave the cursor in place.
+
+During the External Memory rename, a temporary symlink at the old path
+restored both hooks, but the sandbox rejected a symlinked writable root.
+After a full restart, the active thread used the new path and sandboxed
+commands worked again.
 
 ## Storage and recovery
 
