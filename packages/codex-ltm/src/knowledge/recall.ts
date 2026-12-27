@@ -152,6 +152,11 @@ export async function knowledgeRecall(
       turnId: event.turn_id,
       latencyMs: Date.now() - started,
       message: error instanceof Error ? error.message : String(error),
-    });
+    }).catch(console.error);
+    console.log(
+      JSON.stringify({
+        systemMessage: "Codex LTM couldn't retrieve knowledge for this prompt. Check debug.jsonl.",
+      }),
+    );
   }
 }

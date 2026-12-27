@@ -16,22 +16,22 @@ if (event.hook_event_name === "UserPromptSubmit") {
   await knowledgeRecall(event, knowledgeDbPath, interactionsDbPath);
 }
 if (event.hook_event_name === "Stop") {
-  await logger(event);
-  const interactions = new InteractionsDb(interactionsDbPath);
-  let cursor = interactions.getCursor("codex", event.session_id);
-  if (!cursor) {
-    cursor = {
-      source: "codex",
-      sessionId: event.session_id,
-      transcriptPath: event.transcript_path,
-      cwd: event.cwd,
-      byteOffset: 0,
-      updatedAt: new Date().toISOString(),
-    };
-    interactions.upsertCursor(cursor);
-  }
-
   try {
+    await logger(event);
+    const interactions = new InteractionsDb(interactionsDbPath);
+    let cursor = interactions.getCursor("codex", event.session_id);
+    if (!cursor) {
+      cursor = {
+        source: "codex",
+        sessionId: event.session_id,
+        transcriptPath: event.transcript_path,
+        cwd: event.cwd,
+        byteOffset: 0,
+        updatedAt: new Date().toISOString(),
+      };
+      interactions.upsertCursor(cursor);
+    }
+
     const endOffset = await readJsonlFromOffset(
       cursor.transcriptPath,
       cursor.byteOffset,
@@ -50,7 +50,11 @@ if (event.hook_event_name === "Stop") {
     cursor.cwd = event.cwd;
     interactions.upsertCursor(cursor);
   } catch (error) {
-    await logger(error);
-    throw error;
+    await logger(error).catch(console.error);
+    console.log(
+      JSON.stringify({
+        systemMessage: "Codex LTM couldn't finish saving this exchange. Check debug.jsonl.",
+      }),
+    );
   }
 }
